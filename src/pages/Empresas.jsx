@@ -40,7 +40,7 @@ export default function Empresas() {
 
     try {
       // POST al endpoint de backend local para Empresas (Ajustar IP/dominio si hace falta)
-      const res = await fetch('https://api-agente-contable.onrender.com/empresas', {
+      const res = await fetch('https://api-agente-contable.onrender.com/empresas/register', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -50,13 +50,20 @@ export default function Empresas() {
           nombre_razon_social: formData.nombre_razon_social,
           nit: formData.nit,
           correo: formData.correo,
-          // La clave para mantener la integridad (Ref al ID de nuestro contador)
-          usuario_id: user.id
+          // Forzar a número para evitar errores en el backend y asegurar integridad
+          usuario_id: user?.id ? Number(user.id) : null
         })
       });
 
+      if (!user?.id) {
+        throw new Error('Sesión inválida. Por favor reingresa al sistema.');
+      }
+
       if (!res.ok) {
-        throw new Error('Error al registrar la empresa. Verifica permisos, CORS o si el NIT ya está siendo utilizado.');
+        // Intentar obtener el detalle del error del backend
+        const errorData = await res.json().catch(() => ({}));
+        console.error("Error en API:", errorData);
+        throw new Error(errorData.detail || 'Error al registrar la empresa. Verifica permisos, CORS o si el NIT ya está siendo utilizado.');
       }
 
       const data = await res.json();
