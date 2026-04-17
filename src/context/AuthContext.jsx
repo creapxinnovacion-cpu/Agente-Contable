@@ -140,7 +140,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, logout, loading, switchEmpresa }}>
+    <AuthContext.Provider value={{ user, login, logout, loading, switchEmpresa, fetchUserEmpresas }}>
       {children}
     </AuthContext.Provider>
   );

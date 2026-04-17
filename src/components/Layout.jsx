@@ -1,11 +1,13 @@
+import { useState } from 'react';
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { Briefcase, UploadCloud, BookOpen, LogOut, LayoutDashboard, FileJson, Shield, Building2, ChevronDown } from 'lucide-react';
+import { Briefcase, UploadCloud, BookOpen, LogOut, LayoutDashboard, FileJson, Shield, Building2, ChevronDown, Menu, X } from 'lucide-react';
 import { Button } from './ui/Button';
 
 export default function Layout() {
   const { user, logout, switchEmpresa } = useAuth();
   const navigate = useNavigate();
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   const handleLogout = () => {
     logout();
@@ -107,7 +109,7 @@ export default function Layout() {
             </nav>
 
             {/* Perfil y Salida */}
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2 sm:gap-4">
 
               {/* Selector dinámico de Empresas en sesión */}
               <div className="hidden sm:flex flex-col text-sm bg-neutral-800/80 rounded-lg p-1.5 px-3 border border-neutral-700 shadow-inner min-w-[170px]">
@@ -116,22 +118,24 @@ export default function Layout() {
                   <Building2 size={14} className="shrink-0" />
                   <select
                     className="bg-transparent border-none text-white font-bold text-sm outline-none cursor-pointer w-full text-ellipsis overflow-hidden"
-                    value={user?.empresaActiva?.nit || ''}
+                    value={user?.empresaActiva?.id || ''}
                     title={user?.empresaActiva?.nombre || 'General'}
                     onChange={(e) => {
-                      // Simulación de switch, manteniendo id y alterando NIT para filtros
-                      const newNit = e.target.value;
-                      const selectedOptionText = e.target.options[e.target.selectedIndex].text;
-                      switchEmpresa({
-                        ...user.empresaActiva,
-                        nit: newNit,
-                        nombre: selectedOptionText
-                      });
+                      const selectedId = Number(e.target.value);
+                      const selectedEmp = user.empresas.find(emp => Number(emp.id) === selectedId);
+                      if (selectedEmp) {
+                        switchEmpresa(selectedEmp);
+                      }
                     }}
                   >
-                    <option className="text-black" value={user?.empresaActiva?.nit || ''}>
-                      {user?.empresaActiva?.nombre || 'Seleccione Empresa...'}
-                    </option>
+                    {!user?.empresaActiva?.id && (
+                      <option className="text-black" value="">Seleccione Empresa...</option>
+                    )}
+                    {user?.empresas && user.empresas.map((emp) => (
+                      <option key={emp.id} className="text-black" value={emp.id}>
+                        {emp.nombre || emp.nombre_razon_social}
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>
@@ -140,12 +144,117 @@ export default function Layout() {
                 <p className="font-medium text-white">{user?.name}</p>
                 <p className="text-blue-400 text-xs font-bold tracking-wide">{(user?.rol || 'CONTADOR').toUpperCase()}</p>
               </div>
-              <Button variant="ghost" size="sm" onClick={handleLogout} className="!p-2 text-rose-500 hover:text-rose-600 bg-rose-500/10 hover:bg-rose-500/20 ml-2">
+
+              <Button variant="ghost" size="sm" onClick={handleLogout} className="!p-2 text-rose-500 hover:text-rose-600 bg-rose-500/10 hover:bg-rose-500/20 ml-2 hidden sm:flex">
                 <LogOut size={20} />
               </Button>
+
+              {/* Botón Menú Móvil */}
+              <button 
+                className="md:hidden p-2 text-neutral-400 hover:text-white hover:bg-neutral-800 rounded-lg transition-colors"
+                onClick={() => setIsMenuOpen(!isMenuOpen)}
+              >
+                {isMenuOpen ? <X size={24} /> : <Menu size={24} />}
+              </button>
             </div>
           </div>
         </div>
+
+        {/* Menú Móvil Desplegable */}
+        {isMenuOpen && (
+          <div className="md:hidden bg-neutral-900 border-t border-neutral-800 animate-in slide-in-from-top-4 duration-300">
+            <div className="px-4 pt-2 pb-6 space-y-1">
+              <div className="flex items-center gap-3 px-3 py-4 border-b border-neutral-800 mb-2">
+                <div className="bg-blue-600 h-10 w-10 rounded-full flex items-center justify-center text-white font-bold text-sm">
+                  {user?.name?.charAt(0) || 'U'}
+                </div>
+                <div>
+                  <p className="text-white font-bold text-sm">{user?.name}</p>
+                  <p className="text-blue-400 text-[10px] font-bold uppercase tracking-wider">{user?.rol || 'CONTADOR'}</p>
+                </div>
+              </div>
+
+              {/* Selector de empresa en móvil */}
+              <div className="px-3 py-2 bg-neutral-800/50 rounded-xl border border-neutral-700 mb-4">
+                 <p className="text-[9px] text-neutral-500 uppercase font-bold mb-1">Empresa Activa</p>
+                 <select
+                    className="bg-transparent border-none text-blue-400 font-bold text-sm outline-none cursor-pointer w-full"
+                    value={user?.empresaActiva?.id || ''}
+                    onChange={(e) => {
+                      const selectedId = Number(e.target.value);
+                      const selectedEmp = user.empresas.find(emp => Number(emp.id) === selectedId);
+                      if (selectedEmp) {
+                        switchEmpresa(selectedEmp);
+                        setIsMenuOpen(false); // Cerrar menú al cambiar
+                      }
+                    }}
+                  >
+                    {!user?.empresaActiva?.id && (
+                      <option className="text-black" value="">Seleccione...</option>
+                    )}
+                    {user?.empresas && user.empresas.map((emp) => (
+                      <option key={emp.id} className="text-black" value={emp.id}>
+                        {emp.nombre || emp.nombre_razon_social}
+                      </option>
+                    ))}
+                  </select>
+              </div>
+
+              {navLinks.map((link, idx) => {
+                if (link.isDropdown) {
+                  return (
+                    <div key={idx} className="space-y-1">
+                      <div className="px-3 py-2 text-xs font-bold text-neutral-500 uppercase tracking-widest mt-4">
+                        {link.label}
+                      </div>
+                      {link.subLinks.map((sub) => (
+                        <NavLink
+                          key={sub.to}
+                          to={sub.to}
+                          onClick={() => setIsMenuOpen(false)}
+                          className={({ isActive }) => `
+                            flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-all
+                            ${isActive 
+                              ? "bg-blue-600 text-white shadow-lg shadow-blue-600/20" 
+                              : "text-neutral-400 hover:bg-neutral-800 hover:text-white"}
+                          `}
+                        >
+                          {sub.icon}
+                          {sub.label}
+                        </NavLink>
+                      ))}
+                    </div>
+                  );
+                }
+
+                return (
+                  <NavLink
+                    key={link.to || idx}
+                    to={link.to}
+                    onClick={() => setIsMenuOpen(false)}
+                    className={({ isActive }) => `
+                      flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-all
+                      ${isActive 
+                        ? "bg-blue-600 text-white shadow-lg shadow-blue-600/20" 
+                        : "text-neutral-400 hover:bg-neutral-800 hover:text-white"}
+                    `}
+                  >
+                    {link.icon}
+                    {link.label}
+                  </NavLink>
+                );
+              })}
+
+              <button 
+                onClick={handleLogout}
+                className="w-full flex items-center gap-3 px-4 py-3 rounded-xl font-medium text-rose-500 hover:bg-rose-500/10 transition-all mt-6"
+              >
+                <LogOut size={20} />
+                Cerrar Sesión
+              </button>
+            </div>
+          </div>
+        )}
       </header>
 
       {/* Contenido Principal */}

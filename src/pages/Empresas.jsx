@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { Building, PlusCircle, CheckCircle2, AlertCircle } from 'lucide-react';
 
 export default function Empresas() {
-  const { user } = useAuth();
+  const { user, fetchUserEmpresas } = useAuth();
   const [formData, setFormData] = useState({
     nombre_razon_social: '',
     nit: '',
@@ -73,6 +73,10 @@ export default function Empresas() {
 
       if (data) {
         setEmpresas(prev => [...prev, data]);
+        // Recargar el listado global para que el Navbar se actualice automáticamente
+        if (fetchUserEmpresas) {
+          fetchUserEmpresas(user);
+        }
       }
     } catch (err) {
       setError(err.message);
@@ -85,12 +89,12 @@ export default function Empresas() {
     <div className="max-w-5xl mx-auto space-y-6">
       <div>
         <h1 className="text-3xl font-bold tracking-tight flex items-center gap-3 text-neutral-800 dark:text-neutral-100">
-          <div className="bg-indigo-100 dark:bg-indigo-900/30 p-2 rounded-xl text-indigo-600">
+          <div className="bg-black dark:bg-black/30 p-2 rounded-xl text-black">
             <Building size={28} />
           </div>
           Registro de Corporaciones
         </h1>
-        <p className="text-neutral-500 dark:text-neutral-400 mt-2">
+        <p className="text-neutral-500 dark:text-black mt-2">
           Agrega nuevos contribuyentes/empresas a tu catálogo. Las llaves foráneas formarán la interrelación directamente a tu identificador de cuenta (ID: {user?.id}).
         </p>
       </div>

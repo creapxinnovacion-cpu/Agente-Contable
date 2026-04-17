@@ -55,11 +55,19 @@ Actualmente se están desarrollando o ya se encuentran integradas las siguientes
 
 ---
 
+---
+
 ## ✅ Integración del Backend SaaS (Completada)
 
-Para habilitar la multi-tenencia (múltiples empresas por contador) y la autenticación real, se construyó exitosamente el Backend en **FastAPI (Python)** y una base de datos en SQLAlchemy. El backend y su propio registro se administran en el repositorio adjunto `API-Agente-Contable`. La validación ahora maneja conexiones **CORS** seguras y tokens JWT reales consumidos por este Frontend.
+La aplicación ha sido migrada exitosamente de un modelo puramente local (`localStorage`) a una arquitectura **SaaS multi-tenant** utilizando un backend en **FastAPI (Python)** y PostgreSQL.
 
-### Esquema SQL Recomendado
+### Mejoras Técnicas Implementadas:
+- **CORS dinámico**: Configuración optimizada para permitir el desarrollo local y despliegues en producción sin bloqueos de red.
+- **Transacciones Atómicas**: El registro de nuevas empresas garantiza la integridad referencial; la empresa y su vínculo con el usuario se crean como una sola operación (`Atomicity`).
+- **Autenticación JWT**: Implementación completa de tokens persistentes con decodificación de payload para roles y empresas activas.
+- **Interfaz Responsiva**: Navbar adaptado para dispositivos móviles con menú hamburguesa y selectores dinámicos.
+
+### Esquema SQL (Core)
 ```sql
 CREATE TABLE empresas (
   id BIGSERIAL PRIMARY KEY,
@@ -67,37 +75,36 @@ CREATE TABLE empresas (
   nit VARCHAR(20) UNIQUE NOT NULL,
   correo VARCHAR(150),
   estado VARCHAR(20) DEFAULT 'ACTIVA',
-
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);CREATE TABLE usuarios (
+);
+
+CREATE TABLE usuarios (
   id BIGSERIAL PRIMARY KEY,
   nombre VARCHAR(150) NOT NULL,
   email VARCHAR(150) UNIQUE NOT NULL,
   password_hash TEXT NOT NULL,
   estado VARCHAR(20) DEFAULT 'ACTIVO',
-
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
 CREATE TABLE usuario_empresas (
   id BIGSERIAL PRIMARY KEY,
   usuario_id BIGINT NOT NULL,
   empresa_id BIGINT NOT NULL,
-
   rol VARCHAR(20) DEFAULT 'CONTADOR',
-
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-
   FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE,
   FOREIGN KEY (empresa_id) REFERENCES empresas(id) ON DELETE CASCADE,
-
   UNIQUE(usuario_id, empresa_id)
 );
 ```
 
-### Flujo de Autenticación JWT
-1. El Cliente envía `email` y `password` al back.
-2. El Backend cruza las credenciales, busca la tabla intermendia y devuelve un JWT.
-3. El payload del token incluirá: `sub: usuario_id`, `empresaActiva: ID`, `nitEmpresa: '...'`.
-4. El Frontend guarda este token y utiliza el `nitEmpresa` para la autodetección de Archivos JSON en la sección `/Json.jsx`.
+### Flujo de Trabajo SaaS
+1. **Login**: Validación contra base de datos real y obtención de JWT.
+2. **Dashboard**: Carga de empresas vinculadas directamente desde la tabla `usuario_empresas`.
+3. **Registro de Empresa**: El frontend envía el `usuario_id` extraído del token, y la API se encarga de realizar el vínculo automático en una transacción segura.
+
+---
+© 2026 Agente Contable - CreapX Innovación.
