@@ -6,11 +6,20 @@ import {
   detectarTipoDTE
 } from "../data/utilsJson";
 import { useAuth } from "../context/AuthContext";
+import { convertPdfToDteJson } from "../utils/pdfToDte";
 
 export default function Json() {
   const { user } = useAuth();
-  const miNit = user?.empresaActiva?.nit || "";
-  const miNombre = user?.empresaActiva?.nombre || "";
+  // Extraer todos los NITs y Nombres a los que el usuario tiene acceso
+  const misNits = user?.empresas?.map(emp => emp.nit).filter(Boolean) || [];
+  if (user?.empresaActiva?.nit && !misNits.includes(user.empresaActiva.nit)) {
+     misNits.push(user.empresaActiva.nit);
+  }
+  
+  const misNombres = user?.empresas?.map(emp => emp.nombre || emp.nombre_razon_social).filter(Boolean) || [];
+  if (user?.empresaActiva?.nombre && !misNombres.includes(user.empresaActiva.nombre)) {
+     misNombres.push(user.empresaActiva.nombre);
+  }
 
   const [data, setData] = useState({
     ventasConsumidorFinal: [],
@@ -39,40 +48,59 @@ export default function Json() {
     };
 
     files.forEach((file) => {
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        try {
-          const json = JSON.parse(e.target.result);
-          
-          // Detectar automáticamente el tipo de documento para clasificarlo
-          const tipo = detectarTipoDTE(json, miNit, miNombre);
-          
-          if (tipo === 'consumidor_final') {
-            batch.ventasConsumidorFinal.push(mapToConsumidorFinal(json));
-          } else if (tipo === 'contribuyente') {
-            batch.ventasContribuyentes.push(mapToContribuyentes(json));
-          } else if (tipo === 'compra') {
-            batch.compras.push(mapToCompras(json));
-          } else {
-            addLog(`❌ Archivo ignorado (no reconocido): ${file.name}`);
-          }
-          
-        } catch (err) {
-          addLog(`❌ Error leyendo archivo JSON: ${file.name}`);
-        } finally {
-          pending--;
-          if (pending === 0) {
-            // Unir lote con el estado actual
-            setData(prev => ({
-              ventasConsumidorFinal: [...prev.ventasConsumidorFinal, ...batch.ventasConsumidorFinal],
-              ventasContribuyentes: [...prev.ventasContribuyentes, ...batch.ventasContribuyentes],
-              compras: [...prev.compras, ...batch.compras]
-            }));
-            addLog(`✅ Lote procesado con éxito. Se añadieron ${files.length} archivos.`);
-          }
+      const isPdf = file.name.toLowerCase().endsWith('.pdf');
+      
+      const processJsonObj = (json) => {
+        // Detectar automáticamente el tipo de documento para clasificarlo
+        const tipo = detectarTipoDTE(json, misNits, misNombres);
+        
+        if (tipo === 'consumidor_final') {
+          batch.ventasConsumidorFinal.push(mapToConsumidorFinal(json));
+        } else if (tipo === 'contribuyente') {
+          batch.ventasContribuyentes.push(mapToContribuyentes(json));
+        } else if (tipo === 'compra') {
+          batch.compras.push(mapToCompras(json));
+        } else {
+          addLog(`❌ Archivo ignorado (no reconocido): ${file.name}`);
         }
       };
-      reader.readAsText(file);
+
+      const finishFile = () => {
+        pending--;
+        if (pending === 0) {
+          // Unir lote con el estado actual
+          setData(prev => ({
+            ventasConsumidorFinal: [...prev.ventasConsumidorFinal, ...batch.ventasConsumidorFinal],
+            ventasContribuyentes: [...prev.ventasContribuyentes, ...batch.ventasContribuyentes],
+            compras: [...prev.compras, ...batch.compras]
+          }));
+          addLog(`✅ Lote procesado con éxito. Se añadieron ${files.length} archivos.`);
+        }
+      };
+
+      if (isPdf) {
+        convertPdfToDteJson(file).then(json => {
+          processJsonObj(json);
+          addLog(`📄 PDF Extraído vía texto: ${file.name}`);
+        }).catch(err => {
+          addLog(`❌ Error leyendo archivo PDF: ${file.name}`);
+        }).finally(() => {
+          finishFile();
+        });
+      } else {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          try {
+            const json = JSON.parse(e.target.result);
+            processJsonObj(json);
+          } catch (err) {
+            addLog(`❌ Error leyendo archivo JSON: ${file.name}`);
+          } finally {
+            finishFile();
+          }
+        };
+        reader.readAsText(file);
+      }
     });
   };
 
@@ -123,7 +151,7 @@ export default function Json() {
         >
           <input
             type="file"
-            accept=".json"
+            accept=".json, .pdf"
             multiple
             className="hidden"
             id="file"
@@ -131,7 +159,7 @@ export default function Json() {
           />
           <label htmlFor="file" className="cursor-pointer text-neutral-700 dark:text-neutral-300 block">
             <span className="text-4xl block mb-4">📂</span>
-            Arrastra tus archivos DTE (JSON) aquí o{" "}
+            Arrastra tus archivos DTE (JSON o PDF) aquí o{" "}
             <span className="text-blue-600 dark:text-blue-400 font-bold underline">Haz clic para examinar</span>
             <p className="text-xs text-neutral-500 mt-2">Puedes seleccionar múltiples archivos a la vez.</p>
           </label>
