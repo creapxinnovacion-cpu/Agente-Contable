@@ -3,7 +3,7 @@ const pdf = require('pdf-parse');
 
 async function extractText() {
     try {
-        let dataBuffer = fs.readFileSync('C:\\Users\\ale_d\\.gemini\\antigravity\\brain\\0ab5fb30-368d-4805-b9b5-2781f8fa0398\\.tempmediaStorage\\1b941510e6f4d6c2.pdf');
+        let dataBuffer = fs.readFileSync('c:\\Users\\ale_d\\Documents\\Creapx\\2026\\Contable-F14\\97A775AC-029B-4F9B-921C-027F7EDAD386.pdf');
         
         const data = await pdf(dataBuffer);
         fs.writeFileSync('pdf_text.txt', data.text);

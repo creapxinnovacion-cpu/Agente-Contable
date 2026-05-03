@@ -32,7 +32,7 @@ export function formatCurrency(value) {
 /* ===============================
    Detector de Tipo DTE
 ================================ */
-export function detectarTipoDTE(json, miNit, miNombre = "") {
+export function detectarTipoDTE(json, misNits, misNombres = []) {
   const identificacion = json.identificacion || {};
   const tipo = identificacion.tipoDte || "";
   
@@ -43,20 +43,38 @@ export function detectarTipoDTE(json, miNit, miNombre = "") {
   const docReceptor = String(json.receptor?.numDocumento || "").replace(/-/g, "");
   const nombreReceptor = String(json.receptor?.nombre || "").trim().toUpperCase();
 
-  // SANITIZE miNit to avoid formatting mismatch
-  const miNitLimpio = String(miNit || "").replace(/-/g, "");
-  const miNombreLimpio = String(miNombre || "").trim().toUpperCase();
+  // Asegurar que misNits y misNombres sean arrays
+  const arrNits = Array.isArray(misNits) ? misNits : [misNits];
+  const arrNombres = Array.isArray(misNombres) ? misNombres : [misNombres];
 
-  // Función que detecta si nuestro NIT o Nombre de Empresa figura en las propiedades pasadas
-  const coincidenciaMuestra = (nitDoc, docDoc, nombreDoc) => {
-    if (miNitLimpio && (nitDoc === miNitLimpio || docDoc === miNitLimpio)) return true;
-    if (miNombreLimpio && miNombreLimpio.length > 3 && nombreDoc.includes(miNombreLimpio)) return true;
+  const misNitsLimpios = arrNits.map(n => String(n || "").replace(/-/g, ""));
+  const misNombresLimpios = arrNombres.map(n => String(n || "").trim().toUpperCase());
+
+  // Función que detecta si alguno de nuestros NITs o Nombres figura en las propiedades
+  const coincidenciaMuestra = (nitDoc, docDoc, nombreDoc, rol) => {
+    for (const miNitLimpio of misNitsLimpios) {
+      if (miNitLimpio && (nitDoc === miNitLimpio || docDoc === miNitLimpio)) {
+        console.log(`✅ MATCH ENCONTRADO (${rol}): El NIT de mi empresa [${miNitLimpio}] coincide con el DTE [${nitDoc || docDoc}]`);
+        return true;
+      }
+    }
+    for (const miNombreLimpio of misNombresLimpios) {
+      if (miNombreLimpio && miNombreLimpio.length > 3 && nombreDoc.includes(miNombreLimpio)) {
+        console.log(`✅ MATCH ENCONTRADO (${rol}): El Nombre de mi empresa [${miNombreLimpio}] coincide con el DTE [${nombreDoc}]`);
+        return true;
+      }
+    }
     return false;
   };
 
   // Verificamos de qué lado de la balanza estamos
-  const somosEmisor = coincidenciaMuestra(nitEmisor, "", nombreEmisor);
-  const somosReceptor = coincidenciaMuestra(nitReceptor, docReceptor, nombreReceptor);
+  console.log(`🔍 Analizando DTE tipo [${tipo}]...`);
+  console.log(`   👉 NIT Emisor: ${nitEmisor} | Nombre: ${nombreEmisor}`);
+  console.log(`   👉 NIT Receptor: ${nitReceptor} | Nombre: ${nombreReceptor}`);
+  console.log(`   📦 Mis NITs registrados: ${misNitsLimpios.join(", ")}`);
+  
+  const somosEmisor = coincidenciaMuestra(nitEmisor, "", nombreEmisor, "EMISOR");
+  const somosReceptor = coincidenciaMuestra(nitReceptor, docReceptor, nombreReceptor, "RECEPTOR");
 
   // 01 = Factura (Consumidor Final)
   // 03 = Comprobante de Crédito Fiscal (Contribuyentes)
